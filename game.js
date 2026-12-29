@@ -609,31 +609,57 @@
       { capstan: capstans[1], tx: bowX, ty: bowY, key: "E" }
     ];
 
-    // Draw connected chains
+    // Draw realistic interlocking anchor chains with tension feedback
     for (const link of links) {
       const c = link.capstan;
-      const dist = Math.hypot(link.tx - c.x, link.ty - c.y);
-      const sag = Math.max(4, (1 - c.tension) * Math.min(36, dist * 0.12));
-      const midX = (c.x + link.tx) * 0.5;
-      const midY = (c.y + link.ty) * 0.5 + sag;
+      const sx = c.x;
+      const sy = c.y - 12;
+      const dist = Math.hypot(link.tx - sx, link.ty - sy);
+      const sag = Math.max(2, (1 - c.tension) * Math.min(48, dist * 0.16));
+      const midX = (sx + link.tx) * 0.5;
+      const midY = (sy + link.ty) * 0.5 + sag;
+
+      const linkCount = Math.max(10, Math.floor(dist / 13));
+      const color =
+        c.tension > 0.78 ? "#9af4c5" :
+        c.tension > 0.35 ? "#f2cf84" :
+        "#8fa8a6";
 
       context.save();
-      context.strokeStyle = c.active ? "rgba(154, 244, 197, 0.9)" : "rgba(168, 196, 192, 0.55)";
-      context.lineWidth = c.active ? 2.6 : 2;
-      context.setLineDash([6, 4]);
-      if (c.active) {
-        context.shadowColor = "rgba(154, 244, 197, 0.65)";
-        context.shadowBlur = 10;
+      if (c.tension > 0.45) {
+        context.shadowColor = color;
+        context.shadowBlur = 4 + c.tension * 10;
       }
-      context.beginPath();
-      context.moveTo(c.x, c.y - 12);
-      context.quadraticCurveTo(midX, midY, link.tx, link.ty);
-      context.stroke();
+      for (let i = 0; i <= linkCount; i += 1) {
+        const t = i / linkCount;
+        const inv = 1 - t;
+        const px = inv * inv * sx + 2 * inv * t * midX + t * t * link.tx;
+        const py = inv * inv * sy + 2 * inv * t * midY + t * t * link.ty;
+        const dx = 2 * inv * (midX - sx) + 2 * t * (link.tx - midX);
+        const dy = 2 * inv * (midY - sy) + 2 * t * (link.ty - midY);
+        const angle = Math.atan2(dy, dx);
+
+        context.save();
+        context.translate(px, py);
+        context.rotate(angle);
+        context.strokeStyle = color;
+        context.lineWidth = i % 2 === 0 ? 1.9 : 1.4;
+        context.beginPath();
+        context.ellipse(0, 0, i % 2 === 0 ? 4.8 : 3.2, i % 2 === 0 ? 2.4 : 1.8, 0, 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+      }
       context.restore();
 
       // Draw capstan base & rotating wheel
       context.save();
       context.translate(c.x, c.y);
+
+      // Tension gauge bar under capstan
+      context.fillStyle = "rgba(8, 28, 36, 0.85)";
+      context.fillRect(-16, 15, 32, 4);
+      context.fillStyle = color;
+      context.fillRect(-16, 15, 32 * Math.max(0.04, Math.min(1, c.tension)), 4);
 
       // Stone/iron anchor base
       context.fillStyle = "#2b434b";
