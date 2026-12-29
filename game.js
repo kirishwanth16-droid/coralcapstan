@@ -79,7 +79,14 @@
     y: 0,
     vx: 0,
     vy: 0,
-    radius: 25
+    tilt: 0,
+    radius: 30,
+    mass: 2.2,
+    attachments: {
+      bow: { x: 35, y: 3 },
+      stern: { x: -37, y: 3 },
+      deck: { x: -2, y: -15 }
+    }
   };
 
   function resizeCanvas() {
@@ -464,61 +471,113 @@
   }
 
   function drawBarge(time) {
-    const bob = Math.sin(time * 2.1) * 2;
+    const bob = Math.sin(time * 1.9) * 2.4;
     const x = barge.x;
     const y = barge.y + bob;
 
     context.save();
     context.translate(x, y);
-    context.shadowColor = "rgba(93, 255, 211, 0.5)";
-    context.shadowBlur = 18;
+    context.rotate(barge.tilt);
+    context.shadowColor = "rgba(93, 255, 211, 0.35)";
+    context.shadowBlur = 16;
 
-    const engine = context.createRadialGradient(-33, 6, 2, -33, 6, 28);
-    engine.addColorStop(0, "rgba(133, 255, 204, 0.85)");
+    // Propeller wash / engine glow
+    const engine = context.createRadialGradient(-38, 7, 2, -38, 7, 30);
+    engine.addColorStop(0, "rgba(133, 255, 204, 0.8)");
     engine.addColorStop(1, "rgba(71, 240, 199, 0)");
     context.fillStyle = engine;
     context.beginPath();
-    context.ellipse(-35, 7, 31, 14, 0, 0, Math.PI * 2);
+    context.ellipse(-40, 8, 30, 13, 0, 0, Math.PI * 2);
     context.fill();
 
-    context.shadowBlur = 7;
-    context.fillStyle = "#d7cba3";
-    context.strokeStyle = "#fff0c7";
-    context.lineWidth = 1.3;
+    // Heavy wooden hull
+    context.shadowBlur = 8;
+    const hullGrad = context.createLinearGradient(0, 0, 0, 22);
+    hullGrad.addColorStop(0, "#8c5a35");
+    hullGrad.addColorStop(0.55, "#6b4225");
+    hullGrad.addColorStop(1, "#442815");
+    context.fillStyle = hullGrad;
+    context.strokeStyle = "#b98456";
+    context.lineWidth = 1.4;
     context.beginPath();
-    context.moveTo(-37, 2);
-    context.lineTo(34, 2);
-    context.lineTo(26, 15);
-    context.quadraticCurveTo(0, 21, -28, 14);
+    context.moveTo(-42, 0);
+    context.lineTo(39, 0);
+    context.lineTo(31, 16);
+    context.quadraticCurveTo(0, 23, -33, 15);
     context.closePath();
     context.fill();
     context.stroke();
 
-    context.fillStyle = "#384e4c";
-    context.fillRect(-18, -12, 30, 14);
-    context.fillStyle = "#78d8c0";
-    context.fillRect(-14, -9, 8, 8);
-    context.fillRect(-3, -9, 10, 8);
-    context.fillStyle = "#e3d6af";
-    context.fillRect(-22, -15, 36, 3);
+    // Hull plank seams & iron rivets
+    context.shadowBlur = 0;
+    context.strokeStyle = "rgba(42, 22, 10, 0.55)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(-38, 6);
+    context.lineTo(35, 6);
+    context.moveTo(-34, 11);
+    context.lineTo(31, 11);
+    context.stroke();
+
+    // Cargo crates tied on deck
+    context.fillStyle = "#a57343";
+    context.strokeStyle = "#56351c";
+    context.fillRect(6, -12, 15, 12);
+    context.strokeRect(6, -12, 15, 12);
+    context.fillStyle = "#8a5c32";
+    context.fillRect(10, -21, 11, 9);
+    context.strokeRect(10, -21, 11, 9);
+
+    // Rope cross-straps over cargo
+    context.strokeStyle = "#dfd0a6";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(6, -12);
+    context.lineTo(21, 0);
+    context.moveTo(21, -12);
+    context.lineTo(6, 0);
+    context.stroke();
+
+    // Cabin / wheelhouse
+    context.fillStyle = "#364b49";
+    context.fillRect(-24, -14, 26, 14);
+    context.fillStyle = "#82e3ca";
+    context.fillRect(-20, -11, 7, 7);
+    context.fillRect(-10, -11, 8, 7);
+    context.fillStyle = "#b88a5a";
+    context.fillRect(-27, -17, 31, 3);
     context.fillStyle = "#ffe4a0";
     context.beginPath();
-    context.arc(14, -13, 2.2, 0, Math.PI * 2);
+    context.arc(4, -15, 2.2, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "rgba(225, 238, 203, 0.78)";
-    context.font = "7px Consolas, monospace";
-    context.fillText("CC—01", -16, 11);
 
-    context.strokeStyle = "rgba(154, 255, 222, 0.8)";
-    context.lineWidth = 1.5;
+    // Hull label
+    context.fillStyle = "rgba(240, 224, 188, 0.85)";
+    context.font = "7px Consolas, monospace";
+    context.fillText("CC—01", -16, 12);
+
+    // Rope attachment points (brass rings)
+    Object.values(barge.attachments).forEach((pt) => {
+      context.fillStyle = "#f2cf84";
+      context.strokeStyle = "#5e4318";
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    });
+
+    // Animated propeller
+    context.strokeStyle = "rgba(154, 255, 222, 0.85)";
+    context.lineWidth = 1.6;
     const propellerWobble = Math.sin(time * 22) * 5;
     context.beginPath();
-    context.moveTo(-31, 9);
-    context.lineTo(-40, 6 + propellerWobble);
-    context.moveTo(-40, 6 + propellerWobble);
-    context.lineTo(-44, 1 + propellerWobble);
-    context.moveTo(-40, 6 + propellerWobble);
-    context.lineTo(-44, 12 + propellerWobble);
+    context.moveTo(-36, 9);
+    context.lineTo(-45, 6 + propellerWobble);
+    context.moveTo(-45, 6 + propellerWobble);
+    context.lineTo(-49, 1 + propellerWobble);
+    context.moveTo(-45, 6 + propellerWobble);
+    context.lineTo(-49, 12 + propellerWobble);
     context.stroke();
 
     context.restore();
@@ -575,18 +634,46 @@
     if (keysDown.has("ArrowDown") || keysDown.has("s") || touchDown.has("down")) vertical += 1;
 
     const magnitude = Math.hypot(horizontal, vertical) || 1;
-    const acceleration = 580;
-    const maxSpeed = 215;
+    const force = 740;
+    const acceleration = force / barge.mass;
+    const maxSpeed = 165;
     barge.vx += (horizontal / magnitude) * acceleration * delta;
     barge.vy += (vertical / magnitude) * acceleration * delta;
-    barge.vx *= Math.pow(0.04, delta);
-    barge.vy *= Math.pow(0.04, delta);
+    // Heavy underwater drag
+    barge.vx *= Math.pow(0.11, delta);
+    barge.vy *= Math.pow(0.11, delta);
     barge.vx = Math.max(-maxSpeed, Math.min(maxSpeed, barge.vx));
     barge.vy = Math.max(-maxSpeed, Math.min(maxSpeed, barge.vy));
     barge.x += barge.vx * delta;
     barge.y += barge.vy * delta;
+
+    // Smooth hull tilt based on horizontal velocity
+    const targetTilt = (barge.vx / maxSpeed) * 0.08;
+    barge.tilt += (targetTilt - barge.tilt) * Math.min(1, delta * 5);
+
+    // Boundary collision
     barge.x = Math.max(53, Math.min(width - 52, barge.x));
-    barge.y = Math.max(80, Math.min(height * 0.8 - 37, barge.y));
+    barge.y = Math.max(80, Math.min(height * 0.8 - 34, barge.y));
+
+    // Collision detection against seabed rocks
+    const floor = height * 0.835;
+    for (const rock of rocks) {
+      const dx = barge.x - rock.x;
+      const dy = barge.y - (floor - rock.ry * 0.2);
+      const minX = barge.radius + rock.rx * 0.72;
+      const minY = barge.radius * 0.65 + rock.ry;
+      if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+        const pushY = minY - Math.abs(dy);
+        if (barge.y < floor) {
+          barge.y -= pushY * 0.6;
+          if (barge.vy > 20) {
+            playTone(110, 0.09, "triangle", 0.03);
+          }
+          barge.vy = Math.min(barge.vy, -18);
+          barge.vx *= 0.82;
+        }
+      }
+    }
 
     for (const particle of particles) {
       particle.y -= particle.speed * delta;
