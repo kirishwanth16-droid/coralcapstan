@@ -60,6 +60,12 @@
     { xRatio: 0.42, phase: 0, state: "dormant", width: 28 },
     { xRatio: 0.66, phase: 3.4, state: "dormant", width: 28 }
   ];
+  const floorTiles = [
+    { xRatio: 0.3, w: 72, state: "solid", timer: 2.0 },
+    { xRatio: 0.54, w: 72, state: "solid", timer: 2.0 },
+    { xRatio: 0.75, w: 72, state: "solid", timer: 2.0 }
+  ];
+  const debrisParticles = [];
 
   let width = 0;
   let height = 0;
@@ -785,6 +791,62 @@
     }
   }
 
+  function drawFloorTiles() {
+    if (!levels[currentLevel].hazards) return;
+    const tileY = height * 0.81;
+    const tileH = 14;
+    for (const tile of floorTiles) {
+      if (tile.state === "gone") continue;
+      const tx = width * tile.xRatio - tile.w * 0.5;
+      context.save();
+      if (tile.state === "cracking") {
+        const shake = Math.sin(elapsed * 42) * 2;
+        context.translate(shake, 0);
+        const flash = 0.5 + Math.sin(elapsed * 18) * 0.35;
+        context.fillStyle = `rgba(255, 165, 92, ${flash})`;
+        context.strokeStyle = "#ffe2a6";
+      } else {
+        context.fillStyle = "#2b565e";
+        context.strokeStyle = "#6ab4b0";
+      }
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.roundRect(tx, tileY, tile.w, tileH, 3);
+      context.fill();
+      context.stroke();
+
+      if (tile.state === "cracking") {
+        // Animated crack lines
+        context.strokeStyle = "#2d1a10";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.moveTo(tx + tile.w * 0.25, tileY);
+        context.lineTo(tx + tile.w * 0.35, tileY + tileH * 0.6);
+        context.lineTo(tx + tile.w * 0.28, tileY + tileH);
+        context.moveTo(tx + tile.w * 0.68, tileY);
+        context.lineTo(tx + tile.w * 0.58, tileY + tileH * 0.55);
+        context.lineTo(tx + tile.w * 0.72, tileY + tileH);
+        context.stroke();
+
+        // Countdown label
+        context.fillStyle = "#ffe09a";
+        context.font = "9px Consolas, monospace";
+        context.textAlign = "center";
+        context.fillText(`${tile.timer.toFixed(1)}s`, width * tile.xRatio, tileY - 6);
+      }
+      context.restore();
+    }
+
+    // Falling crumbled tile debris particles
+    for (const d of debrisParticles) {
+      context.save();
+      context.globalAlpha = Math.max(0, d.life);
+      context.fillStyle = "#b89678";
+      context.fillRect(d.x, d.y, d.size, d.size);
+      context.restore();
+    }
+  }
+
   function drawTideBarriers() {
     if (!levels[currentLevel].hazards) return;
     const topY = height * 0.14;
@@ -973,6 +1035,7 @@
     drawParticles();
     drawBubbles(elapsed);
     drawCapstanNetwork();
+    drawFloorTiles();
     drawTideBarriers();
     drawPulses();
     drawBarge(elapsed);
@@ -1101,6 +1164,42 @@
       if (Math.hypot(spore.x - barge.x, driftY - barge.y) < barge.radius + spore.size + 7) {
         spore.found = true;
         newlyFound += 1;
+      }
+    }
+
+    // Unstable floor tiles (active on Level 2+ only)
+    if (levels[currentLevel].hazards) {
+      for (const tile of floorTiles) {
+        if (tile.state === "gone") continue;
+        const tx = width * tile.xRatio;
+        if (tile.state === "solid" && Math.abs(barge.x - tx) < tile.w * 0.55 && barge.y > height * 0.62) {
+          tile.state = "cracking";
+          playTone(210, 0.08, "triangle", 0.025);
+        } else if (tile.state === "cracking") {
+          tile.timer -= delta;
+          if (tile.timer <= 0) {
+            tile.state = "gone";
+            playTone(120, 0.18, "sawtooth", 0.03);
+            for (let i = 0; i < 14; i += 1) {
+              debrisParticles.push({
+                x: tx + (Math.random() - 0.5) * tile.w,
+                y: height * 0.81 + Math.random() * 10,
+                vx: (Math.random() - 0.5) * 40,
+                vy: 15 + Math.random() * 55,
+                size: 3 + Math.random() * 4,
+                life: 1
+              });
+            }
+          }
+        }
+      }
+      for (let i = debrisParticles.length - 1; i >= 0; i -= 1) {
+        const d = debrisParticles[i];
+        d.x += d.vx * delta;
+        d.y += d.vy * delta;
+        d.vy += 90 * delta;
+        d.life -= delta * 0.9;
+        if (d.life <= 0) debrisParticles.splice(i, 1);
       }
     }
 
