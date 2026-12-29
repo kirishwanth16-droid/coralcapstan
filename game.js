@@ -973,6 +973,50 @@
     }
   }
 
+  function drawTelemetryHUD() {
+    if (mode !== "playing") return;
+    const destX = width * 0.84;
+    const startX = width * 0.23;
+    const progress = Math.max(0, Math.min(100, Math.round(((barge.x - startX) / (destX - startX)) * 100)));
+    const activeBarriers = levels[currentLevel].hazards ? tideBarriers.filter((b) => b.state === "active").length : 0;
+    const cracking = levels[currentLevel].hazards ? floorTiles.filter((t) => t.state === "cracking") : [];
+    const minTile = cracking.length ? `${Math.min(...cracking.map((t) => t.timer)).toFixed(1)}s` : "SAFE";
+    const tL = Math.round(capstans[0].tension * 100);
+    const tR = Math.round(capstans[1].tension * 100);
+
+    const hudX = 14;
+    const hudY = height - 86;
+    const hudW = 228;
+    const hudH = 72;
+    context.save();
+    context.fillStyle = "rgba(4, 25, 34, 0.72)";
+    context.strokeStyle = "rgba(154, 244, 197, 0.28)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.roundRect(hudX, hudY, hudW, hudH, 5);
+    context.fill();
+    context.stroke();
+
+    context.font = "9px Consolas, monospace";
+    context.textAlign = "left";
+    context.fillStyle = "#8bb0a9";
+    context.fillText(`${levels[currentLevel].label} · PROGRESS ${progress}%`, hudX + 10, hudY + 16);
+
+    // Progress bar
+    context.fillStyle = "rgba(154, 244, 197, 0.16)";
+    context.fillRect(hudX + 10, hudY + 23, hudW - 20, 4);
+    context.fillStyle = "#9af4c5";
+    context.fillRect(hudX + 10, hudY + 23, (hudW - 20) * (progress / 100), 4);
+
+    context.fillStyle = "#d4eee3";
+    context.fillText(`TENSION  L:${tL}%  R:${tR}%`, hudX + 10, hudY + 42);
+    context.fillStyle = activeBarriers > 0 ? "#ff9eab" : "#9af4c5";
+    context.fillText(`BARRIERS: ${activeBarriers}/${levels[currentLevel].hazards ? tideBarriers.length : 0}`, hudX + 10, hudY + 57);
+    context.fillStyle = cracking.length ? "#ffe09a" : "#9af4c5";
+    context.fillText(`TILE: ${minTile}`, hudX + 128, hudY + 57);
+    context.restore();
+  }
+
   function drawTutorialHint() {
     if (mode !== "playing" || currentLevel !== 0 || tutorialStep >= 4) return;
     const prompts = [
@@ -1040,6 +1084,7 @@
     drawPulses();
     drawBarge(elapsed);
     drawDestinationAndObjectives();
+    drawTelemetryHUD();
     drawTutorialHint();
   }
 
@@ -1098,6 +1143,12 @@
           }
         }
       }
+    }
+
+    // Balanced dual-chain bonus: stabilizes barge against shifting currents
+    if (capstans[0].connected && capstans[1].connected && Math.abs(capstans[0].tension - capstans[1].tension) < 0.25 && capstans[0].tension > 0.3) {
+      barge.vx *= Math.pow(0.45, delta);
+      barge.vy *= Math.pow(0.45, delta);
     }
 
     // Realistic quadratic underwater resistance + gentle linear damping
