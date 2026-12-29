@@ -1283,7 +1283,7 @@
     }
     if (!levelComplete && capstans[0].connected && capstans[1].connected && ratchetTurns >= 3 && foughtCurrent && destinationReached) {
       levelComplete = true;
-      playTone(880, 0.35, "triangle", 0.055);
+      playVictoryFanfare();
     }
 
     if (newlyFound) {
@@ -1386,6 +1386,13 @@
 
   function pauseGame() {
     setMode(mode === "playing" ? "paused" : "playing");
+  }
+
+  function playVictoryFanfare() {
+    if (!soundEnabled) return;
+    [523, 659, 784, 1046].forEach((freq, i) => {
+      window.setTimeout(() => playTone(freq, 0.28, "triangle", 0.045), i * 110);
+    });
   }
 
   function sendSonar() {
