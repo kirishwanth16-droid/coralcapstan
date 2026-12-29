@@ -38,6 +38,10 @@
   const spores = [];
   const coralBeds = [];
   const pulses = [];
+  const capstans = [
+    { id: "left", x: 0, y: 0, angle: 0, tension: 0, active: false },
+    { id: "right", x: 0, y: 0, angle: 0, tension: 0, active: false }
+  ];
 
   const levels = [
     { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267] },
@@ -107,6 +111,11 @@
       barge.x = Math.min(width - 55, Math.max(55, (barge.x / prevWidth) * width));
       barge.y = Math.min(height - 100, Math.max(90, (barge.y / prevHeight) * height));
     }
+
+    capstans[0].x = width * 0.1;
+    capstans[0].y = height * 0.81;
+    capstans[1].x = width * 0.9;
+    capstans[1].y = height * 0.81;
 
     if (spores.length === 0) {
       seedWorld();
@@ -583,6 +592,93 @@
     context.restore();
   }
 
+  function drawCapstanNetwork() {
+    const bob = Math.sin(elapsed * 1.9) * 2.4;
+    const cosT = Math.cos(barge.tilt);
+    const sinT = Math.sin(barge.tilt);
+
+    const sternX = barge.x + barge.attachments.stern.x * cosT - barge.attachments.stern.y * sinT;
+    const sternY = barge.y + bob + barge.attachments.stern.x * sinT + barge.attachments.stern.y * cosT;
+    const bowX = barge.x + barge.attachments.bow.x * cosT - barge.attachments.bow.y * sinT;
+    const bowY = barge.y + bob + barge.attachments.bow.x * sinT + barge.attachments.bow.y * cosT;
+
+    const links = [
+      { capstan: capstans[0], tx: sternX, ty: sternY, key: "Q" },
+      { capstan: capstans[1], tx: bowX, ty: bowY, key: "E" }
+    ];
+
+    // Draw connected chains
+    for (const link of links) {
+      const c = link.capstan;
+      const dist = Math.hypot(link.tx - c.x, link.ty - c.y);
+      const sag = Math.max(4, (1 - c.tension) * Math.min(36, dist * 0.12));
+      const midX = (c.x + link.tx) * 0.5;
+      const midY = (c.y + link.ty) * 0.5 + sag;
+
+      context.save();
+      context.strokeStyle = c.active ? "rgba(154, 244, 197, 0.9)" : "rgba(168, 196, 192, 0.55)";
+      context.lineWidth = c.active ? 2.6 : 2;
+      context.setLineDash([6, 4]);
+      if (c.active) {
+        context.shadowColor = "rgba(154, 244, 197, 0.65)";
+        context.shadowBlur = 10;
+      }
+      context.beginPath();
+      context.moveTo(c.x, c.y - 12);
+      context.quadraticCurveTo(midX, midY, link.tx, link.ty);
+      context.stroke();
+      context.restore();
+
+      // Draw capstan base & rotating wheel
+      context.save();
+      context.translate(c.x, c.y);
+
+      // Stone/iron anchor base
+      context.fillStyle = "#2b434b";
+      context.strokeStyle = "#5c858c";
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.moveTo(-18, 12);
+      context.lineTo(-13, -12);
+      context.lineTo(13, -12);
+      context.lineTo(18, 12);
+      context.closePath();
+      context.fill();
+      context.stroke();
+
+      // Rotating spoked capstan wheel
+      context.save();
+      context.translate(0, -12);
+      context.rotate(c.angle);
+      context.strokeStyle = c.active ? "#9af4c5" : "#d8be7d";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(0, 0, 12, 0, Math.PI * 2);
+      context.stroke();
+      for (let s = 0; s < 4; s += 1) {
+        const a = (s * Math.PI) / 2;
+        context.beginPath();
+        context.moveTo(Math.cos(a) * -12, Math.sin(a) * -12);
+        context.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+        context.stroke();
+      }
+      // Anchor hub
+      context.fillStyle = c.active ? "#b6ffd8" : "#f2cf84";
+      context.beginPath();
+      context.arc(0, 0, 3.6, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+
+      // Key badge
+      context.fillStyle = c.active ? "#9af4c5" : "rgba(210, 232, 224, 0.75)";
+      context.font = "9px Consolas, monospace";
+      context.textAlign = "center";
+      context.fillText(link.key, 0, -30);
+
+      context.restore();
+    }
+  }
+
   function drawPulses() {
     for (let index = pulses.length - 1; index >= 0; index -= 1) {
       const pulse = pulses[index];
@@ -614,6 +710,7 @@
     drawSpores(elapsed);
     drawParticles();
     drawBubbles(elapsed);
+    drawCapstanNetwork();
     drawPulses();
     drawBarge(elapsed);
   }
@@ -639,6 +736,25 @@
     const maxSpeed = 165;
     barge.vx += (horizontal / magnitude) * acceleration * delta;
     barge.vy += (vertical / magnitude) * acceleration * delta;
+
+    // Two-node capstan network pull (Q = left capstan, E = right capstan)
+    capstans[0].active = keysDown.has("q");
+    capstans[1].active = keysDown.has("e");
+    const capstanPull = 540 / barge.mass;
+    for (const c of capstans) {
+      const targetTension = c.active ? 1 : 0;
+      c.tension += (targetTension - c.tension) * Math.min(1, delta * 6);
+      if (c.active) {
+        const dx = c.x - barge.x;
+        const dy = c.y - 40 - barge.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        barge.vx += (dx / dist) * capstanPull * delta;
+        barge.vy += (dy / dist) * capstanPull * delta;
+        c.angle += (c.id === "left" ? -1 : 1) * delta * 4.5;
+      } else {
+        c.angle += (c.id === "left" ? -1 : 1) * delta * 0.25;
+      }
+    }
     // Heavy underwater drag
     barge.vx *= Math.pow(0.11, delta);
     barge.vy *= Math.pow(0.11, delta);
