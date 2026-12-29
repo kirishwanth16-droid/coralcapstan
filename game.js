@@ -47,10 +47,11 @@
   const RATCHET_STEP = (Math.PI * 2) / RATCHET_TEETH;
 
   const levels = [
-    { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267] },
-    { name: "VIOLET TRENCH", label: "ZONE 02", code: "02", spores: 12, baseDepth: 42, hues: [268, 286, 192, 320, 170] },
-    { name: "SUNLIT ARCH", label: "ZONE 03", code: "03", spores: 16, baseDepth: 12, hues: [148, 165, 195, 42, 330] }
+    { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267], hazards: false },
+    { name: "VIOLET TRENCH", label: "ZONE 02", code: "02", spores: 12, baseDepth: 42, hues: [268, 286, 192, 320, 170], hazards: true },
+    { name: "SUNLIT ARCH", label: "ZONE 03", code: "03", spores: 16, baseDepth: 12, hues: [148, 165, 195, 42, 330], hazards: true }
   ];
+  let tutorialStep = 0;
 
   let width = 0;
   let height = 0;
@@ -776,6 +777,36 @@
     }
   }
 
+  function drawTutorialHint() {
+    if (mode !== "playing" || currentLevel !== 0 || tutorialStep >= 4) return;
+    const prompts = [
+      "STEP 1/4: Press [E] or click the RIGHT capstan to pull the barge",
+      "STEP 2/4: Press [Q] or click the LEFT capstan to lock & balance",
+      "STEP 3/4: Press [SPACE] to send a sonar pulse for glow spores",
+      "STEP 4/4: Press [R] to release the ratchet pawls and drift free"
+    ];
+    const text = prompts[tutorialStep];
+    context.save();
+    context.font = "11px Consolas, monospace";
+    const textWidth = context.measureText(text).width;
+    const boxW = textWidth + 28;
+    const boxH = 28;
+    const boxX = (width - boxW) * 0.5;
+    const boxY = 18;
+    context.fillStyle = "rgba(4, 25, 34, 0.72)";
+    context.strokeStyle = "rgba(154, 244, 197, 0.4)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.roundRect(boxX, boxY, boxW, boxH, 4);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#b6ffd8";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(text, width * 0.5, boxY + boxH * 0.5);
+    context.restore();
+  }
+
   function drawPulses() {
     for (let index = pulses.length - 1; index >= 0; index -= 1) {
       const pulse = pulses[index];
@@ -810,6 +841,7 @@
     drawCapstanNetwork();
     drawPulses();
     drawBarge(elapsed);
+    drawTutorialHint();
   }
 
   function update(delta) {
@@ -1019,6 +1051,7 @@
 
   function sendSonar() {
     if (mode !== "playing") return;
+    if (currentLevel === 0 && tutorialStep === 2) tutorialStep = 3;
     playTone(320, 0.28, "sine", 0.045);
     pulses.push({ x: barge.x, y: barge.y, age: 0 });
     for (const spore of spores) {
@@ -1089,6 +1122,8 @@
     barge.vx += (dx / dist) * impulse;
     barge.vy += (dy / dist) * impulse;
     c.lockedDist = Math.max(60, dist - 16);
+    if (currentLevel === 0 && tutorialStep === 0 && index === 1) tutorialStep = 1;
+    if (currentLevel === 0 && tutorialStep === 1 && index === 0) tutorialStep = 2;
     playTone(c.id === "left" ? 260 : 300, 0.055, "square", 0.025);
   }
 
@@ -1121,6 +1156,7 @@
   });
 
   function releaseRatchets() {
+    if (currentLevel === 0 && tutorialStep === 3) tutorialStep = 4;
     for (const c of capstans) {
       c.lockedDist = null;
       c.active = false;
