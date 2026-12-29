@@ -56,6 +56,10 @@
   let foughtCurrent = false;
   let destinationReached = false;
   let levelComplete = false;
+  const tideBarriers = [
+    { xRatio: 0.42, phase: 0, state: "dormant", width: 28 },
+    { xRatio: 0.66, phase: 3.4, state: "dormant", width: 28 }
+  ];
 
   let width = 0;
   let height = 0;
@@ -781,6 +785,44 @@
     }
   }
 
+  function drawTideBarriers() {
+    if (!levels[currentLevel].hazards) return;
+    const topY = height * 0.14;
+    const botY = height * 0.82;
+    for (const b of tideBarriers) {
+      const bx = width * b.xRatio;
+      context.save();
+      if (b.state === "dormant") {
+        context.strokeStyle = "rgba(255, 160, 120, 0.22)";
+        context.lineWidth = 2;
+        context.setLineDash([6, 8]);
+        context.strokeRect(bx - b.width * 0.5, topY, b.width, botY - topY);
+        context.setLineDash([]);
+      } else if (b.state === "warning") {
+        const blink = 0.45 + Math.sin(elapsed * 14) * 0.35;
+        context.fillStyle = `rgba(255, 184, 92, ${blink * 0.32})`;
+        context.strokeStyle = `rgba(255, 200, 110, ${blink})`;
+        context.lineWidth = 2;
+        context.fillRect(bx - b.width * 0.5, topY, b.width, botY - topY);
+        context.strokeRect(bx - b.width * 0.5, topY, b.width, botY - topY);
+        context.fillStyle = "#ffe09a";
+        context.font = "9px Consolas, monospace";
+        context.textAlign = "center";
+        context.fillText("⚠ TIDE", bx, topY - 6);
+      } else {
+        const grad = context.createLinearGradient(bx - b.width * 0.5, 0, bx + b.width * 0.5, 0);
+        grad.addColorStop(0, "rgba(255, 110, 130, 0.35)");
+        grad.addColorStop(0.5, "rgba(255, 200, 210, 0.85)");
+        grad.addColorStop(1, "rgba(255, 110, 130, 0.35)");
+        context.shadowColor = "rgba(255, 110, 130, 0.7)";
+        context.shadowBlur = 16;
+        context.fillStyle = grad;
+        context.fillRect(bx - b.width * 0.5, topY, b.width, botY - topY);
+      }
+      context.restore();
+    }
+  }
+
   function drawDestinationAndObjectives() {
     if (mode !== "playing") return;
     const destX = width * 0.84;
@@ -931,6 +973,7 @@
     drawParticles();
     drawBubbles(elapsed);
     drawCapstanNetwork();
+    drawTideBarriers();
     drawPulses();
     drawBarge(elapsed);
     drawDestinationAndObjectives();
@@ -1058,6 +1101,25 @@
       if (Math.hypot(spore.x - barge.x, driftY - barge.y) < barge.radius + spore.size + 7) {
         spore.found = true;
         newlyFound += 1;
+      }
+    }
+
+    // Calcifying tide barriers (active on Level 2+ only)
+    if (levels[currentLevel].hazards) {
+      for (const b of tideBarriers) {
+        const cycle = (elapsed + b.phase) % 9;
+        b.state = cycle < 4.5 ? "dormant" : cycle < 6.3 ? "warning" : "active";
+        if (b.state === "active") {
+          const bx = width * b.xRatio;
+          const dx = barge.x - bx;
+          const minSep = barge.radius + b.width * 0.5;
+          if (Math.abs(dx) < minSep) {
+            const dir = dx >= 0 ? 1 : -1;
+            barge.x = bx + dir * minSep;
+            barge.vx = dir * Math.max(40, Math.abs(barge.vx) * 0.6);
+            playTone(140, 0.08, "sawtooth", 0.02);
+          }
+        }
       }
     }
 
