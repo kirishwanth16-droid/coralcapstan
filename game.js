@@ -81,6 +81,7 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
+  const current = { x: 26, y: 0, angle: 0, strength: 26 };
   const barge = {
     x: 0,
     y: 0,
@@ -264,13 +265,15 @@
   function drawWaterCurrents(time) {
     context.save();
     context.lineCap = "round";
+    const flowDir = current.x >= 0 ? 1 : -1;
     for (let i = 0; i < 6; i += 1) {
       const y = height * (0.18 + i * 0.1);
-      const speed = 28 + (i % 3) * 14;
-      const offset = (time * speed + i * 190) % (width + 260) - 130;
+      const speed = (28 + (i % 3) * 14 + Math.abs(current.x) * 0.8) * flowDir;
+      const raw = (time * speed + i * 190) % (width + 260);
+      const offset = (raw < 0 ? raw + width + 260 : raw) - 130;
       const grad = context.createLinearGradient(offset - 90, y, offset + 90, y);
       grad.addColorStop(0, "rgba(125, 228, 255, 0)");
-      grad.addColorStop(0.5, "rgba(125, 228, 255, 0.16)");
+      grad.addColorStop(0.5, "rgba(125, 228, 255, 0.18)");
       grad.addColorStop(1, "rgba(125, 228, 255, 0)");
       context.strokeStyle = grad;
       context.lineWidth = 1.5 + (i % 2);
@@ -279,6 +282,36 @@
       context.quadraticCurveTo(offset, y + Math.sin(time * 1.4 + i) * 9, offset + 90, y);
       context.stroke();
     }
+
+    // Subtle current compass indicator (top-right)
+    const cx = width - 48;
+    const cy = 44;
+    context.fillStyle = "rgba(4, 25, 34, 0.5)";
+    context.strokeStyle = "rgba(154, 244, 197, 0.25)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(cx, cy, 20, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(current.angle);
+    context.strokeStyle = "#7de4ff";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(-10, 0);
+    context.lineTo(10, 0);
+    context.lineTo(5, -4);
+    context.moveTo(10, 0);
+    context.lineTo(5, 4);
+    context.stroke();
+    context.restore();
+
+    context.fillStyle = "rgba(164, 212, 218, 0.85)";
+    context.font = "8px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(`${(current.strength / 20).toFixed(1)} kt`, cx, cy + 31);
     context.restore();
   }
 
@@ -800,6 +833,14 @@
     const maxSpeed = 165;
     barge.vx += (horizontal / magnitude) * acceleration * delta;
     barge.vy += (vertical / magnitude) * acceleration * delta;
+
+    // Shifting underwater ocean currents continuously push the barge
+    current.x = Math.sin(elapsed * 0.22) * 58 + Math.cos(elapsed * 0.09) * 26;
+    current.y = Math.cos(elapsed * 0.17) * 24;
+    current.angle = Math.atan2(current.y, current.x);
+    current.strength = Math.hypot(current.x, current.y);
+    barge.vx += (current.x / barge.mass) * delta;
+    barge.vy += (current.y / barge.mass) * delta;
 
     // Two-node ratchet capstan network (Q = left notch, E = right notch, R = release pawls)
     for (const c of capstans) {
