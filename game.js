@@ -6,6 +6,22 @@
   const pauseButton = document.querySelector("#pauseButton");
   const sonarButton = document.querySelector("#sonarButton");
   const touchSonarButton = document.querySelector("#touchSonarButton");
+  const levelsButton = document.querySelector("#levelsButton");
+  const instructionsButton = document.querySelector("#instructionsButton");
+  const levelsBackButton = document.querySelector("#levelsBackButton");
+  const instructionsBackButton = document.querySelector("#instructionsBackButton");
+  const soundButton = document.querySelector("#soundButton");
+  const soundState = document.querySelector("#soundState");
+  const restartMenuButton = document.querySelector("#restartMenuButton");
+  const pauseRestartButton = document.querySelector("#pauseRestartButton");
+  const mainMenuButton = document.querySelector("#mainMenuButton");
+  const mainMenuPanel = document.querySelector("#mainMenuPanel");
+  const levelsPanel = document.querySelector("#levelsPanel");
+  const instructionsPanel = document.querySelector("#instructionsPanel");
+  const levelOptions = document.querySelectorAll(".level-option");
+  const selectedLevelMeta = document.querySelector("#selectedLevelMeta");
+  const zoneLabel = document.querySelector("#zoneLabel");
+  const levelLabel = document.querySelector("#levelLabel");
   const startOverlay = document.querySelector("#startOverlay");
   const pauseOverlay = document.querySelector("#pauseOverlay");
   const statusText = document.querySelector("#statusText");
@@ -20,13 +36,40 @@
   const coralBeds = [];
   const pulses = [];
 
+  const levels = [
+    { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267] },
+    { name: "VIOLET TRENCH", label: "ZONE 02", code: "02", spores: 12, baseDepth: 42, hues: [268, 286, 192, 320, 170] },
+    { name: "SUNLIT ARCH", label: "ZONE 03", code: "03", spores: 16, baseDepth: 12, hues: [148, 165, 195, 42, 330] }
+  ];
+
   let width = 0;
   let height = 0;
   let mode = "ready";
+  let currentLevel = 0;
+  let soundEnabled = true;
+  let audioCtx = null;
   let lastFrame = 0;
   let elapsed = 0;
   let collected = 0;
   let announceTimer = 0;
+
+  function playTone(frequency, duration = 0.14, type = "sine", volume = 0.04) {
+    if (!soundEnabled) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
 
   const barge = {
     x: 0,
@@ -90,18 +133,19 @@
       });
     }
 
+    const level = levels[currentLevel];
     for (let i = 0; i < 13; i += 1) {
       coralBeds.push({
         x: (i / 12) * width + (Math.random() - 0.5) * 34,
         height: height * (0.13 + Math.random() * 0.16),
         width: 18 + Math.random() * 25,
-        hue: [157, 176, 187, 322, 267][i % 5],
+        hue: level.hues[i % level.hues.length],
         phase: Math.random() * Math.PI * 2,
         type: i % 3
       });
     }
 
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < level.spores; i += 1) {
       spores.push({
         x: width * (0.34 + Math.random() * 0.62),
         y: height * (0.2 + Math.random() * 0.51),
@@ -434,6 +478,7 @@
     if (newlyFound) {
       collected += newlyFound;
       sporeCount.textContent = String(collected).padStart(2, "0");
+      playTone(620 + Math.min(collected * 18, 220), 0.18, "sine", 0.045);
       announcement.textContent = newlyFound === 1 ? "Glow spore collected." : `${newlyFound} glow spores collected.`;
       if (announceTimer) window.clearTimeout(announceTimer);
       announceTimer = window.setTimeout(() => {
@@ -441,7 +486,7 @@
       }, 1800);
     }
 
-    depthValue.textContent = String(Math.max(8, Math.round(18 + (barge.y / height - 0.53) * 34))).padStart(3, "0");
+    depthValue.textContent = String(Math.max(8, Math.round(levels[currentLevel].baseDepth + (barge.y / height - 0.53) * 34))).padStart(3, "0");
   }
 
   function frame(timestamp) {
@@ -467,7 +512,42 @@
     }
   }
 
+  function showMenuPanel(panel) {
+    mainMenuPanel.classList.toggle("is-hidden", panel !== "main");
+    levelsPanel.classList.toggle("is-hidden", panel !== "levels");
+    instructionsPanel.classList.toggle("is-hidden", panel !== "instructions");
+  }
+
+  function applyLevel(index) {
+    currentLevel = index;
+    const level = levels[currentLevel];
+    zoneLabel.textContent = level.name;
+    levelLabel.textContent = level.label;
+    selectedLevelMeta.textContent = level.code;
+    depthValue.textContent = String(level.baseDepth).padStart(3, "0");
+    levelOptions.forEach((button) => {
+      button.classList.toggle("is-active", Number(button.dataset.level) === currentLevel);
+    });
+    seedWorld();
+  }
+
   function startGame() {
+    playTone(520, 0.16, "triangle", 0.04);
+    setMode("playing");
+    canvas.focus({ preventScroll: true });
+  }
+
+  function restartGame() {
+    collected = 0;
+    pulses.length = 0;
+    sporeCount.textContent = "00";
+    barge.x = width * 0.23;
+    barge.y = height * 0.53;
+    barge.vx = 0;
+    barge.vy = 0;
+    applyLevel(currentLevel);
+    showMenuPanel("main");
+    playTone(440, 0.16, "triangle", 0.04);
     setMode("playing");
     canvas.focus({ preventScroll: true });
   }
@@ -478,12 +558,14 @@
 
   function sendSonar() {
     if (mode !== "playing") return;
+    playTone(320, 0.28, "sine", 0.045);
     pulses.push({ x: barge.x, y: barge.y, age: 0 });
     for (const spore of spores) {
       if (!spore.found && Math.hypot(spore.x - barge.x, spore.y - barge.y) < Math.min(width, height) * 0.32) {
         spore.found = true;
         collected += 1;
         sporeCount.textContent = String(collected).padStart(2, "0");
+        playTone(680, 0.18, "sine", 0.04);
         announcement.textContent = "Sonar found a nearby glow spore.";
         if (announceTimer) window.clearTimeout(announceTimer);
         announceTimer = window.setTimeout(() => {
@@ -498,6 +580,35 @@
   pauseButton.addEventListener("click", pauseGame);
   sonarButton.addEventListener("click", sendSonar);
   touchSonarButton.addEventListener("click", sendSonar);
+  levelsButton.addEventListener("click", () => {
+    playTone(480, 0.1, "sine", 0.03);
+    showMenuPanel("levels");
+  });
+  instructionsButton.addEventListener("click", () => {
+    playTone(480, 0.1, "sine", 0.03);
+    showMenuPanel("instructions");
+  });
+  levelsBackButton.addEventListener("click", () => showMenuPanel("main"));
+  instructionsBackButton.addEventListener("click", () => showMenuPanel("main"));
+  soundButton.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundState.textContent = soundEnabled ? "ON" : "OFF";
+    soundButton.setAttribute("aria-pressed", String(soundEnabled));
+    if (soundEnabled) playTone(560, 0.12, "sine", 0.04);
+  });
+  restartMenuButton.addEventListener("click", restartGame);
+  pauseRestartButton.addEventListener("click", restartGame);
+  mainMenuButton.addEventListener("click", () => {
+    showMenuPanel("main");
+    setMode("ready");
+  });
+  levelOptions.forEach((button) => {
+    button.addEventListener("click", () => {
+      applyLevel(Number(button.dataset.level));
+      playTone(540, 0.12, "triangle", 0.035);
+      showMenuPanel("main");
+    });
+  });
 
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;

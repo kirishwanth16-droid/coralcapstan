@@ -14,7 +14,7 @@
           <span class="wordmark-mark" aria-hidden="true">✳</span>
           <span>CORAL <strong>CAPSTAN</strong></span>
         </a>
-        <div class="edition">REEF EXPLORATION · PHASE 01</div>
+        <div class="edition">REEF EXPLORATION · PHASE 02</div>
       </header>
 
       <section class="intro" aria-labelledby="game-title">
@@ -30,7 +30,7 @@
 
       <section class="game-frame" aria-label="Coral Capstan game">
         <div class="game-topbar">
-          <div class="location"><span class="location-icon" aria-hidden="true">⌁</span> AZURE SHELF <span class="separator">/</span> ZONE 01</div>
+          <div class="location"><span class="location-icon" aria-hidden="true">⌁</span> <span id="zoneLabel">AZURE SHELF</span> <span class="separator">/</span> <span id="levelLabel">ZONE 01</span></div>
           <div class="dive-status"><span class="live-dot"></span><span id="statusText">READY TO DIVE</span></div>
         </div>
 
@@ -47,12 +47,51 @@
             </div>
           </div>
 
-          <div class="screen-overlay" id="startOverlay">
-            <div class="overlay-card">
-              <span class="overlay-kicker">A QUIET PATCH OF OCEAN</span>
-              <h2>Make a little<br><em>light.</em></h2>
-              <p>Steer through the reef and send out a sonar pulse to gather the drifting glow spores.</p>
-              <button class="primary-button" id="startButton" type="button">BEGIN EXPLORATION <span aria-hidden="true">↗</span></button>
+          <div class="screen-overlay main-menu-overlay" id="startOverlay">
+            <div class="menu-panel" id="mainMenuPanel">
+              <span class="overlay-kicker menu-kicker">BIOLUMINESCENT REEF · PHASE 02</span>
+              <h2 class="menu-title">CORAL <em>CAPSTAN</em></h2>
+              <p class="menu-subtitle">Steer the barge through glowing coral shelves and gather drifting spores.</p>
+              <div class="menu-actions">
+                <button class="primary-button menu-play" id="startButton" type="button">PLAY <span aria-hidden="true">↗</span></button>
+                <button class="menu-button" id="levelsButton" type="button">LEVEL SELECT <span class="menu-meta" id="selectedLevelMeta">01</span></button>
+                <button class="menu-button" id="instructionsButton" type="button">INSTRUCTIONS <span aria-hidden="true">?</span></button>
+                <div class="menu-row">
+                  <button class="menu-button" id="soundButton" type="button" aria-pressed="true">SOUND: <span id="soundState">ON</span></button>
+                  <button class="menu-button" id="restartMenuButton" type="button">RESTART <span aria-hidden="true">↻</span></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="menu-panel is-hidden" id="levelsPanel">
+              <span class="overlay-kicker">SELECT A REEF ZONE</span>
+              <h2 class="panel-title">Choose <em>depth.</em></h2>
+              <div class="level-list">
+                <button class="level-option is-active" data-level="0" type="button">
+                  <span class="level-name">01 · AZURE SHELF</span>
+                  <span class="level-detail">8 spores · 18m</span>
+                </button>
+                <button class="level-option" data-level="1" type="button">
+                  <span class="level-name">02 · VIOLET TRENCH</span>
+                  <span class="level-detail">12 spores · 42m</span>
+                </button>
+                <button class="level-option" data-level="2" type="button">
+                  <span class="level-name">03 · SUNLIT ARCH</span>
+                  <span class="level-detail">16 spores · 12m</span>
+                </button>
+              </div>
+              <button class="menu-button back-button" id="levelsBackButton" type="button">← BACK TO MENU</button>
+            </div>
+
+            <div class="menu-panel is-hidden" id="instructionsPanel">
+              <span class="overlay-kicker">HOW TO PLAY</span>
+              <h2 class="panel-title">Field <em>guide.</em></h2>
+              <ul class="instructions-list">
+                <li><strong>Steer:</strong> Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to pilot the barge.</li>
+                <li><strong>Sonar Pulse:</strong> Press <kbd>SPACE</kbd> (or click SONAR) to sweep and collect nearby glow spores.</li>
+                <li><strong>Pause:</strong> Press <kbd>P</kbd> or <kbd>ESC</kbd> anytime to pause or return to the menu.</li>
+              </ul>
+              <button class="menu-button back-button" id="instructionsBackButton" type="button">← BACK TO MENU</button>
             </div>
           </div>
 
@@ -60,7 +99,13 @@
             <div class="overlay-card compact-card">
               <span class="overlay-kicker">DIVE PAUSED</span>
               <h2>Take your <em>time.</em></h2>
-              <button class="primary-button" id="resumeButton" type="button">BACK TO THE REEF <span aria-hidden="true">↗</span></button>
+              <div class="menu-actions">
+                <button class="primary-button" id="resumeButton" type="button">RESUME <span aria-hidden="true">↗</span></button>
+                <div class="menu-row">
+                  <button class="menu-button" id="pauseRestartButton" type="button">RESTART <span aria-hidden="true">↻</span></button>
+                  <button class="menu-button" id="mainMenuButton" type="button">MENU</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
