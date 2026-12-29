@@ -47,9 +47,9 @@
   const RATCHET_STEP = (Math.PI * 2) / RATCHET_TEETH;
 
   const levels = [
-    { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267], hazards: false },
-    { name: "VIOLET TRENCH", label: "ZONE 02", code: "02", spores: 12, baseDepth: 42, hues: [268, 286, 192, 320, 170], hazards: true },
-    { name: "SUNLIT ARCH", label: "ZONE 03", code: "03", spores: 16, baseDepth: 12, hues: [148, 165, 195, 42, 330], hazards: true }
+    { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267], hazards: false, mass: 2.2, currentScale: 1.0 },
+    { name: "VIOLET TRENCH", label: "ZONE 02", code: "02", spores: 12, baseDepth: 42, hues: [268, 286, 192, 320, 170], hazards: true, mass: 2.9, currentScale: 1.45 },
+    { name: "SUNLIT ARCH", label: "ZONE 03", code: "03", spores: 16, baseDepth: 12, hues: [148, 165, 195, 42, 330], hazards: true, mass: 3.3, currentScale: 1.65 }
   ];
   let tutorialStep = 0;
   let ratchetTurns = 0;
@@ -1066,8 +1066,9 @@
     barge.vy += (vertical / magnitude) * acceleration * delta;
 
     // Shifting underwater ocean currents continuously push the barge
-    current.x = Math.sin(elapsed * 0.22) * 58 + Math.cos(elapsed * 0.09) * 26;
-    current.y = Math.cos(elapsed * 0.17) * 24;
+    const cs = levels[currentLevel].currentScale || 1;
+    current.x = (Math.sin(elapsed * 0.22) * 58 + Math.cos(elapsed * 0.09) * 26) * cs;
+    current.y = Math.cos(elapsed * 0.17) * 24 * cs;
     current.angle = Math.atan2(current.y, current.x);
     current.strength = Math.hypot(current.x, current.y);
     barge.vx += (current.x / barge.mass) * delta;
@@ -1280,6 +1281,7 @@
   function applyLevel(index) {
     currentLevel = index;
     const level = levels[currentLevel];
+    barge.mass = level.mass || 2.2;
     zoneLabel.textContent = level.name;
     levelLabel.textContent = level.label;
     selectedLevelMeta.textContent = level.code;
@@ -1287,6 +1289,26 @@
     levelOptions.forEach((button) => {
       button.classList.toggle("is-active", Number(button.dataset.level) === currentLevel);
     });
+    // Reset stage state & hazards
+    tutorialStep = currentLevel === 0 ? 0 : 4;
+    ratchetTurns = 0;
+    foughtCurrent = false;
+    destinationReached = false;
+    levelComplete = false;
+    debrisParticles.length = 0;
+    for (const tile of floorTiles) {
+      tile.state = "solid";
+      tile.timer = 2.0;
+    }
+    for (const b of tideBarriers) {
+      b.state = "dormant";
+    }
+    for (const c of capstans) {
+      c.lockedDist = null;
+      c.active = false;
+      c.connected = true;
+      c.tension = 0;
+    }
     seedWorld();
   }
 
