@@ -39,9 +39,11 @@
   const coralBeds = [];
   const pulses = [];
   const capstans = [
-    { id: "left", x: 0, y: 0, angle: 0, tension: 0, active: false },
-    { id: "right", x: 0, y: 0, angle: 0, tension: 0, active: false }
+    { id: "left", x: 0, y: 0, angle: 0, targetAngle: 0, notch: 0, lockedDist: null, tension: 0, active: false },
+    { id: "right", x: 0, y: 0, angle: 0, targetAngle: 0, notch: 0, lockedDist: null, tension: 0, active: false }
   ];
+  const RATCHET_TEETH = 12;
+  const RATCHET_STEP = (Math.PI * 2) / RATCHET_TEETH;
 
   const levels = [
     { name: "AZURE SHELF", label: "ZONE 01", code: "01", spores: 8, baseDepth: 18, hues: [157, 176, 187, 322, 267] },
@@ -646,26 +648,48 @@
       context.fill();
       context.stroke();
 
-      // Rotating spoked capstan wheel
+      // Rotating toothed ratchet capstan wheel
       context.save();
       context.translate(0, -12);
       context.rotate(c.angle);
       context.strokeStyle = c.active ? "#9af4c5" : "#d8be7d";
       context.lineWidth = 2;
       context.beginPath();
-      context.arc(0, 0, 12, 0, Math.PI * 2);
+      for (let t = 0; t < RATCHET_TEETH; t += 1) {
+        const a0 = t * RATCHET_STEP;
+        const a1 = a0 + RATCHET_STEP * 0.65;
+        const rInner = 10;
+        const rOuter = 13.5;
+        if (t === 0) context.moveTo(Math.cos(a0) * rInner, Math.sin(a0) * rInner);
+        context.lineTo(Math.cos(a0) * rOuter, Math.sin(a0) * rOuter);
+        context.lineTo(Math.cos(a1) * rInner, Math.sin(a1) * rInner);
+      }
+      context.closePath();
       context.stroke();
       for (let s = 0; s < 4; s += 1) {
         const a = (s * Math.PI) / 2;
         context.beginPath();
-        context.moveTo(Math.cos(a) * -12, Math.sin(a) * -12);
-        context.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+        context.moveTo(Math.cos(a) * -10, Math.sin(a) * -10);
+        context.lineTo(Math.cos(a) * 10, Math.sin(a) * 10);
         context.stroke();
       }
       // Anchor hub
-      context.fillStyle = c.active ? "#b6ffd8" : "#f2cf84";
+      context.fillStyle = c.lockedDist !== null ? "#b6ffd8" : "#f2cf84";
       context.beginPath();
       context.arc(0, 0, 3.6, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+
+      // Ratchet locking pawl
+      context.save();
+      context.translate(0, -12);
+      const pawlSide = c.id === "left" ? 1 : -1;
+      context.fillStyle = c.lockedDist !== null ? "#9af4c5" : "#e3c57c";
+      context.beginPath();
+      context.moveTo(pawlSide * 15, -6);
+      context.lineTo(pawlSide * 9, -2);
+      context.lineTo(pawlSide * 15, 2);
+      context.closePath();
       context.fill();
       context.restore();
 
@@ -737,22 +761,28 @@
     barge.vx += (horizontal / magnitude) * acceleration * delta;
     barge.vy += (vertical / magnitude) * acceleration * delta;
 
-    // Two-node capstan network pull (Q = left capstan, E = right capstan)
-    capstans[0].active = keysDown.has("q");
-    capstans[1].active = keysDown.has("e");
-    const capstanPull = 540 / barge.mass;
+    // Two-node ratchet capstan network (Q = left notch, E = right notch, R = release pawls)
     for (const c of capstans) {
-      const targetTension = c.active ? 1 : 0;
+      const targetTension = c.active || c.lockedDist !== null ? (c.active ? 1 : 0.65) : 0;
       c.tension += (targetTension - c.tension) * Math.min(1, delta * 6);
-      if (c.active) {
-        const dx = c.x - barge.x;
-        const dy = c.y - 40 - barge.y;
+      c.angle += (c.targetAngle - c.angle) * Math.min(1, delta * 12);
+      c.active = false;
+
+      // Enforce ratchet anti-backdrive lock
+      if (c.lockedDist !== null) {
+        const dx = barge.x - c.x;
+        const dy = barge.y - (c.y - 40);
         const dist = Math.hypot(dx, dy) || 1;
-        barge.vx += (dx / dist) * capstanPull * delta;
-        barge.vy += (dy / dist) * capstanPull * delta;
-        c.angle += (c.id === "left" ? -1 : 1) * delta * 4.5;
-      } else {
-        c.angle += (c.id === "left" ? -1 : 1) * delta * 0.25;
+        if (dist > c.lockedDist) {
+          const pullBack = (dist - c.lockedDist) * 0.4;
+          barge.x -= (dx / dist) * pullBack;
+          barge.y -= (dy / dist) * pullBack;
+          const vDot = (barge.vx * dx + barge.vy * dy) / dist;
+          if (vDot > 0) {
+            barge.vx -= (dx / dist) * vDot * 0.85;
+            barge.vy -= (dy / dist) * vDot * 0.85;
+          }
+        }
       }
     }
     // Heavy underwater drag
@@ -955,11 +985,47 @@
     });
   });
 
+  function ratchetCapstan(index) {
+    if (mode !== "playing") return;
+    const c = capstans[index];
+    c.active = true;
+    c.notch += 1;
+    c.targetAngle += (c.id === "left" ? -1 : 1) * RATCHET_STEP;
+    const dx = c.x - barge.x;
+    const dy = c.y - 40 - barge.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const impulse = 88 / barge.mass;
+    barge.vx += (dx / dist) * impulse;
+    barge.vy += (dy / dist) * impulse;
+    c.lockedDist = Math.max(60, dist - 14);
+    playTone(c.id === "left" ? 260 : 300, 0.055, "square", 0.025);
+  }
+
+  function releaseRatchets() {
+    for (const c of capstans) {
+      c.lockedDist = null;
+      c.active = false;
+    }
+    playTone(190, 0.1, "triangle", 0.03);
+  }
+
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
     if (key === " " && !event.repeat) {
       sendSonar();
+      return;
+    }
+    if (key === "q" && mode === "playing") {
+      ratchetCapstan(0);
+      return;
+    }
+    if (key === "e" && mode === "playing") {
+      ratchetCapstan(1);
+      return;
+    }
+    if (key === "r" && !event.repeat && mode === "playing") {
+      releaseRatchets();
       return;
     }
     if ((key === "p" || key === "Escape") && !event.repeat && mode !== "ready") {
