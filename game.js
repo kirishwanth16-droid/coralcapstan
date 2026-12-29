@@ -24,6 +24,13 @@
   const levelLabel = document.querySelector("#levelLabel");
   const startOverlay = document.querySelector("#startOverlay");
   const pauseOverlay = document.querySelector("#pauseOverlay");
+  const winOverlay = document.querySelector("#winOverlay");
+  const loseOverlay = document.querySelector("#loseOverlay");
+  const nextLevelButton = document.querySelector("#nextLevelButton");
+  const winRetryButton = document.querySelector("#winRetryButton");
+  const winMenuButton = document.querySelector("#winMenuButton");
+  const loseRetryButton = document.querySelector("#loseRetryButton");
+  const loseMenuButton = document.querySelector("#loseMenuButton");
   const statusText = document.querySelector("#statusText");
   const sporeCount = document.querySelector("#sporeCount");
   const depthValue = document.querySelector("#depthValue");
@@ -1222,7 +1229,15 @@
     // Unstable floor tiles (active on Level 2+ only)
     if (levels[currentLevel].hazards) {
       for (const tile of floorTiles) {
-        if (tile.state === "gone") continue;
+        if (tile.state === "gone") {
+          const gx = width * tile.xRatio;
+          if (Math.abs(barge.x - gx) < tile.w * 0.42 && barge.y > height * 0.68) {
+            playTone(110, 0.35, "sawtooth", 0.045);
+            setMode("lost");
+            return;
+          }
+          continue;
+        }
         const tx = width * tile.xRatio;
         if (tile.state === "solid" && Math.abs(barge.x - tx) < tile.w * 0.55 && barge.y > height * 0.62) {
           tile.state = "cracking";
@@ -1284,6 +1299,8 @@
     if (!levelComplete && capstans[0].connected && capstans[1].connected && ratchetTurns >= 3 && foughtCurrent && destinationReached) {
       levelComplete = true;
       playVictoryFanfare();
+      nextLevelButton.textContent = currentLevel < levels.length - 1 ? "NEXT LEVEL ↗" : "PLAY AGAIN ↗";
+      setMode("won");
     }
 
     if (newlyFound) {
@@ -1313,10 +1330,17 @@
     const isPlaying = mode === "playing";
     startOverlay.classList.toggle("is-hidden", mode !== "ready");
     pauseOverlay.classList.toggle("is-hidden", mode !== "paused");
-    pauseButton.disabled = mode === "ready";
+    winOverlay.classList.toggle("is-hidden", mode !== "won");
+    loseOverlay.classList.toggle("is-hidden", mode !== "lost");
+    pauseButton.disabled = mode === "ready" || mode === "won" || mode === "lost";
     pauseButton.querySelector(".pause-label").textContent = isPlaying ? "PAUSE" : "RESUME";
     pauseButton.setAttribute("aria-label", isPlaying ? "Pause game" : "Resume game");
-    statusText.textContent = mode === "playing" ? "DIVE IN PROGRESS" : mode === "paused" ? "DIVE PAUSED" : "READY TO DIVE";
+    statusText.textContent =
+      mode === "playing" ? "DIVE IN PROGRESS" :
+      mode === "paused" ? "DIVE PAUSED" :
+      mode === "won" ? "STAGE CLEARED" :
+      mode === "lost" ? "HULL COMPROMISED" :
+      "READY TO DIVE";
     if (mode !== "playing") {
       keysDown.clear();
       touchDown.clear();
@@ -1439,6 +1463,20 @@
   restartMenuButton.addEventListener("click", restartGame);
   pauseRestartButton.addEventListener("click", restartGame);
   mainMenuButton.addEventListener("click", () => {
+    showMenuPanel("main");
+    setMode("ready");
+  });
+  nextLevelButton.addEventListener("click", () => {
+    currentLevel = currentLevel < levels.length - 1 ? currentLevel + 1 : 0;
+    restartGame();
+  });
+  winRetryButton.addEventListener("click", restartGame);
+  loseRetryButton.addEventListener("click", restartGame);
+  winMenuButton.addEventListener("click", () => {
+    showMenuPanel("main");
+    setMode("ready");
+  });
+  loseMenuButton.addEventListener("click", () => {
     showMenuPanel("main");
     setMode("ready");
   });

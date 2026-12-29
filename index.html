@@ -108,6 +108,33 @@
               </div>
             </div>
           </div>
+
+          <div class="screen-overlay main-menu-overlay is-hidden" id="winOverlay">
+            <div class="menu-panel">
+              <span class="overlay-kicker">STAGE CLEARED</span>
+              <h2 class="panel-title">Barge <em>delivered.</em></h2>
+              <p class="menu-subtitle">You mastered the currents and hauled the heavy cargo safely to the goal.</p>
+              <div class="menu-actions">
+                <button class="primary-button" id="nextLevelButton" type="button">NEXT LEVEL <span aria-hidden="true">↗</span></button>
+                <div class="menu-row">
+                  <button class="menu-button" id="winRetryButton" type="button">RETRY <span aria-hidden="true">↻</span></button>
+                  <button class="menu-button" id="winMenuButton" type="button">MAIN MENU</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="screen-overlay main-menu-overlay is-hidden" id="loseOverlay">
+            <div class="menu-panel">
+              <span class="overlay-kicker">HULL COMPROMISED</span>
+              <h2 class="panel-title">Lost in the <em>trench.</em></h2>
+              <p class="menu-subtitle">The barge dropped into a crumbled reef gap. Re-anchor and try again.</p>
+              <div class="menu-actions">
+                <button class="primary-button" id="loseRetryButton" type="button">RETRY <span aria-hidden="true">↻</span></button>
+                <button class="menu-button back-button" id="loseMenuButton" type="button">MAIN MENU</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="game-bottombar">
