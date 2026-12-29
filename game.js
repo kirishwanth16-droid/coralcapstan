@@ -32,6 +32,9 @@
   const keysDown = new Set();
   const touchDown = new Set();
   const particles = [];
+  const bubbles = [];
+  const seaPlants = [];
+  const rocks = [];
   const spores = [];
   const coralBeds = [];
   const pulses = [];
@@ -117,6 +120,9 @@
 
   function seedWorld() {
     particles.length = 0;
+    bubbles.length = 0;
+    seaPlants.length = 0;
+    rocks.length = 0;
     spores.length = 0;
     coralBeds.length = 0;
 
@@ -133,13 +139,43 @@
       });
     }
 
+    const bubbleCount = Math.max(18, Math.floor(width / 52));
+    for (let i = 0; i < bubbleCount; i += 1) {
+      bubbles.push({
+        x: Math.random() * width,
+        y: height * (0.1 + Math.random() * 0.8),
+        radius: 2 + Math.random() * 4.5,
+        speed: 14 + Math.random() * 24,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    for (let i = 0; i < 10; i += 1) {
+      seaPlants.push({
+        x: (i / 9) * width + (Math.random() - 0.5) * 40,
+        height: height * (0.11 + Math.random() * 0.14),
+        blades: 2 + (i % 3),
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    for (let i = 0; i < 12; i += 1) {
+      rocks.push({
+        x: (i / 11) * width + (Math.random() - 0.5) * 28,
+        rx: 18 + Math.random() * 26,
+        ry: 9 + Math.random() * 13,
+        shade: 16 + (i % 4) * 4
+      });
+    }
+
     const level = levels[currentLevel];
     for (let i = 0; i < 13; i += 1) {
+      const hue = i % 3 === 0 ? 196 + (i % 2) * 10 : level.hues[i % level.hues.length];
       coralBeds.push({
         x: (i / 12) * width + (Math.random() - 0.5) * 34,
         height: height * (0.13 + Math.random() * 0.16),
         width: 18 + Math.random() * 25,
-        hue: level.hues[i % level.hues.length],
+        hue,
         phase: Math.random() * Math.PI * 2,
         type: i % 3
       });
@@ -202,6 +238,99 @@
         context.lineTo(x, y + Math.sin(x * 0.018 + time * 0.65 + i) * 3);
       }
       context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawWaterCurrents(time) {
+    context.save();
+    context.lineCap = "round";
+    for (let i = 0; i < 6; i += 1) {
+      const y = height * (0.18 + i * 0.1);
+      const speed = 28 + (i % 3) * 14;
+      const offset = (time * speed + i * 190) % (width + 260) - 130;
+      const grad = context.createLinearGradient(offset - 90, y, offset + 90, y);
+      grad.addColorStop(0, "rgba(125, 228, 255, 0)");
+      grad.addColorStop(0.5, "rgba(125, 228, 255, 0.16)");
+      grad.addColorStop(1, "rgba(125, 228, 255, 0)");
+      context.strokeStyle = grad;
+      context.lineWidth = 1.5 + (i % 2);
+      context.beginPath();
+      context.moveTo(offset - 90, y);
+      context.quadraticCurveTo(offset, y + Math.sin(time * 1.4 + i) * 9, offset + 90, y);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawDistantReef() {
+    const base = height * 0.83;
+    context.save();
+    context.fillStyle = "rgba(6, 30, 44, 0.65)";
+    context.beginPath();
+    context.moveTo(0, base);
+    for (let x = 0; x <= width; x += 40) {
+      const ridge = Math.sin(x * 0.008) * 28 + Math.cos(x * 0.019) * 14;
+      context.lineTo(x, base - 38 - ridge);
+    }
+    context.lineTo(width, height);
+    context.lineTo(0, height);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+
+  function drawRocks() {
+    const floor = height * 0.835;
+    context.save();
+    for (const rock of rocks) {
+      const grad = context.createRadialGradient(rock.x - rock.rx * 0.25, floor - rock.ry * 0.3, 2, rock.x, floor, rock.rx);
+      grad.addColorStop(0, `hsl(188 26% ${rock.shade + 10}%)`);
+      grad.addColorStop(1, `hsl(192 32% ${rock.shade - 5}%)`);
+      context.fillStyle = grad;
+      context.beginPath();
+      context.ellipse(rock.x, floor + 4, rock.rx, rock.ry, 0, Math.PI, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function drawSeaPlants(time) {
+    const floor = height * 0.84;
+    context.save();
+    context.lineCap = "round";
+    for (const plant of seaPlants) {
+      for (let b = 0; b < plant.blades; b += 1) {
+        const offset = (b - (plant.blades - 1) / 2) * 7;
+        const h = plant.height * (0.72 + b * 0.14);
+        const sway = Math.sin(time * 1.15 + plant.phase + b * 0.8) * 12;
+        context.strokeStyle = b % 2 === 0 ? "rgba(44, 178, 152, 0.7)" : "rgba(72, 206, 178, 0.55)";
+        context.lineWidth = 2.4;
+        context.beginPath();
+        context.moveTo(plant.x + offset, floor + 4);
+        context.quadraticCurveTo(plant.x + offset + sway * 0.5, floor - h * 0.5, plant.x + offset + sway, floor - h);
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+
+  function drawBubbles(time) {
+    context.save();
+    for (const b of bubbles) {
+      const wobbleX = b.x + Math.sin(time * 1.8 + b.phase) * 5;
+      context.strokeStyle = "rgba(176, 240, 255, 0.45)";
+      context.lineWidth = 1;
+      context.fillStyle = "rgba(140, 224, 255, 0.08)";
+      context.beginPath();
+      context.arc(wobbleX, b.y, b.radius, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+
+      context.fillStyle = "rgba(220, 252, 255, 0.72)";
+      context.beginPath();
+      context.arc(wobbleX - b.radius * 0.3, b.y - b.radius * 0.3, Math.max(0.8, b.radius * 0.24), 0, Math.PI * 2);
+      context.fill();
     }
     context.restore();
   }
@@ -417,10 +546,15 @@
     if (!width || !height) return;
     context.clearRect(0, 0, width, height);
     drawBackground(elapsed);
+    drawDistantReef();
+    drawWaterCurrents(elapsed);
     drawSeabed(elapsed);
+    drawRocks();
+    drawSeaPlants(elapsed);
     for (const coral of coralBeds) drawCoral(coral, elapsed);
     drawSpores(elapsed);
     drawParticles();
+    drawBubbles(elapsed);
     drawPulses();
     drawBarge(elapsed);
   }
@@ -463,6 +597,14 @@
       }
       if (particle.x < -5) particle.x = width + 5;
       if (particle.x > width + 5) particle.x = -5;
+    }
+
+    for (const b of bubbles) {
+      b.y -= b.speed * delta;
+      if (b.y < -b.radius * 2) {
+        b.y = height * 0.85;
+        b.x = Math.random() * width;
+      }
     }
 
     let newlyFound = 0;
