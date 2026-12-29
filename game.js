@@ -39,6 +39,8 @@
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const prevWidth = width || bounds.width;
+    const prevHeight = height || bounds.height;
     width = bounds.width;
     height = bounds.height;
     canvas.width = Math.round(width * pixelRatio);
@@ -49,11 +51,24 @@
       barge.x = width * 0.23;
       barge.y = height * 0.53;
     } else {
-      barge.x = Math.min(width - 55, Math.max(55, barge.x));
-      barge.y = Math.min(height - 100, Math.max(90, barge.y));
+      barge.x = Math.min(width - 55, Math.max(55, (barge.x / prevWidth) * width));
+      barge.y = Math.min(height - 100, Math.max(90, (barge.y / prevHeight) * height));
     }
 
-    seedWorld();
+    if (spores.length === 0) {
+      seedWorld();
+    } else {
+      const scaleX = width / prevWidth;
+      const scaleY = height / prevHeight;
+      for (const spore of spores) {
+        spore.x *= scaleX;
+        spore.y *= scaleY;
+      }
+      for (const coral of coralBeds) {
+        coral.x *= scaleX;
+        coral.height *= scaleY;
+      }
+    }
     draw();
   }
 
@@ -318,7 +333,7 @@
     context.arc(14, -13, 2.2, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "rgba(225, 238, 203, 0.78)";
-    context.font = "7px 'DM Mono', monospace";
+    context.font = "7px Consolas, monospace";
     context.fillText("CC—01", -16, 11);
 
     context.strokeStyle = "rgba(154, 255, 222, 0.8)";
