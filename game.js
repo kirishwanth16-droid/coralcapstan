@@ -845,30 +845,35 @@
     // Two-node ratchet capstan network (Q = left notch, E = right notch, R = release pawls)
     for (const c of capstans) {
       const targetTension = c.active || c.lockedDist !== null ? (c.active ? 1 : 0.65) : 0;
-      c.tension += (targetTension - c.tension) * Math.min(1, delta * 6);
-      c.angle += (c.targetAngle - c.angle) * Math.min(1, delta * 12);
+      c.tension += (targetTension - c.tension) * Math.min(1, delta * 5);
+      c.angle += (c.targetAngle - c.angle) * Math.min(1, delta * 10);
       c.active = false;
 
-      // Enforce ratchet anti-backdrive lock
-      if (c.lockedDist !== null) {
+      // Apply gradual chain tension force and anti-backdrive lock
+      if (c.connected && c.lockedDist !== null) {
         const dx = barge.x - c.x;
         const dy = barge.y - (c.y - 40);
         const dist = Math.hypot(dx, dy) || 1;
         if (dist > c.lockedDist) {
-          const pullBack = (dist - c.lockedDist) * 0.4;
-          barge.x -= (dx / dist) * pullBack;
-          barge.y -= (dy / dist) * pullBack;
+          const stretch = dist - c.lockedDist;
+          const springForce = Math.min(260, stretch * 9.5) / barge.mass;
+          barge.vx -= (dx / dist) * springForce * delta;
+          barge.vy -= (dy / dist) * springForce * delta;
           const vDot = (barge.vx * dx + barge.vy * dy) / dist;
           if (vDot > 0) {
-            barge.vx -= (dx / dist) * vDot * 0.85;
-            barge.vy -= (dy / dist) * vDot * 0.85;
+            barge.vx -= (dx / dist) * vDot * Math.min(1, delta * 6);
+            barge.vy -= (dy / dist) * vDot * Math.min(1, delta * 6);
           }
         }
       }
     }
-    // Heavy underwater drag
-    barge.vx *= Math.pow(0.11, delta);
-    barge.vy *= Math.pow(0.11, delta);
+
+    // Realistic quadratic underwater resistance + gentle linear damping
+    const dragCoeff = 0.0045;
+    barge.vx -= barge.vx * Math.abs(barge.vx) * dragCoeff * delta;
+    barge.vy -= barge.vy * Math.abs(barge.vy) * dragCoeff * delta;
+    barge.vx *= Math.pow(0.18, delta);
+    barge.vy *= Math.pow(0.18, delta);
     barge.vx = Math.max(-maxSpeed, Math.min(maxSpeed, barge.vx));
     barge.vy = Math.max(-maxSpeed, Math.min(maxSpeed, barge.vy));
     barge.x += barge.vx * delta;
@@ -1080,10 +1085,10 @@
     const dx = c.x - barge.x;
     const dy = c.y - 40 - barge.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const impulse = 88 / barge.mass;
+    const impulse = 54 / barge.mass;
     barge.vx += (dx / dist) * impulse;
     barge.vy += (dy / dist) * impulse;
-    c.lockedDist = Math.max(60, dist - 14);
+    c.lockedDist = Math.max(60, dist - 16);
     playTone(c.id === "left" ? 260 : 300, 0.055, "square", 0.025);
   }
 
