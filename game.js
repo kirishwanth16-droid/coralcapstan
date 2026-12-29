@@ -52,6 +52,10 @@
     { name: "SUNLIT ARCH", label: "ZONE 03", code: "03", spores: 16, baseDepth: 12, hues: [148, 165, 195, 42, 330], hazards: true }
   ];
   let tutorialStep = 0;
+  let ratchetTurns = 0;
+  let foughtCurrent = false;
+  let destinationReached = false;
+  let levelComplete = false;
 
   let width = 0;
   let height = 0;
@@ -777,6 +781,94 @@
     }
   }
 
+  function drawDestinationAndObjectives() {
+    if (mode !== "playing") return;
+    const destX = width * 0.84;
+    const destY = height * 0.52;
+    const pulse = 0.5 + Math.sin(elapsed * 2.8) * 0.5;
+
+    // Glowing destination beacon
+    context.save();
+    const grad = context.createRadialGradient(destX, destY, 6, destX, destY, 44 + pulse * 10);
+    grad.addColorStop(0, destinationReached ? "rgba(154, 244, 197, 0.55)" : "rgba(154, 244, 197, 0.28)");
+    grad.addColorStop(1, "rgba(154, 244, 197, 0)");
+    context.fillStyle = grad;
+    context.beginPath();
+    context.arc(destX, destY, 44 + pulse * 10, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = destinationReached ? "#b6ffd8" : "rgba(154, 244, 197, 0.75)";
+    context.lineWidth = 1.6;
+    context.setLineDash([5, 4]);
+    context.beginPath();
+    context.arc(destX, destY, 28, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = "#b6ffd8";
+    context.font = "9px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText("GOAL", destX, destY + 42);
+    context.restore();
+
+    // Compact objectives checklist card (bottom-right)
+    const chainsOk = capstans[0].connected && capstans[1].connected;
+    const rotateOk = ratchetTurns >= 3;
+    const items = [
+      { done: chainsOk, label: "Connect anchor chains" },
+      { done: rotateOk, label: `Rotate capstan (${Math.min(ratchetTurns, 3)}/3)` },
+      { done: foughtCurrent, label: "Overcome shifting current" },
+      { done: destinationReached, label: "Haul barge to GOAL" }
+    ];
+
+    const cardW = 198;
+    const cardH = 88;
+    const cardX = width - cardW - 14;
+    const cardY = height - cardH - 14;
+    context.save();
+    context.fillStyle = "rgba(4, 25, 34, 0.7)";
+    context.strokeStyle = "rgba(154, 244, 197, 0.28)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.roundRect(cardX, cardY, cardW, cardH, 5);
+    context.fill();
+    context.stroke();
+
+    context.font = "9px Consolas, monospace";
+    context.textAlign = "left";
+    context.fillStyle = "#8bb0a9";
+    context.fillText("OBJECTIVES", cardX + 10, cardY + 15);
+    items.forEach((item, idx) => {
+      const y = cardY + 32 + idx * 15;
+      context.fillStyle = item.done ? "#9af4c5" : "#c8ded7";
+      context.fillText(`${item.done ? "✓" : "○"} ${item.label}`, cardX + 10, y);
+    });
+    context.restore();
+
+    // Completion banner
+    if (levelComplete) {
+      const bw = 260;
+      const bh = 64;
+      const bx = (width - bw) * 0.5;
+      const by = height * 0.26;
+      context.save();
+      context.fillStyle = "rgba(6, 36, 44, 0.88)";
+      context.strokeStyle = "#9af4c5";
+      context.lineWidth = 1.6;
+      context.beginPath();
+      context.roundRect(bx, by, bw, bh, 8);
+      context.fill();
+      context.stroke();
+      context.fillStyle = "#9af4c5";
+      context.font = "bold 15px 'Segoe UI', sans-serif";
+      context.textAlign = "center";
+      context.fillText("LEVEL COMPLETE!", width * 0.5, by + 26);
+      context.fillStyle = "#d9eee4";
+      context.font = "10px Consolas, monospace";
+      context.fillText("All objectives cleared · Great hauling!", width * 0.5, by + 46);
+      context.restore();
+    }
+  }
+
   function drawTutorialHint() {
     if (mode !== "playing" || currentLevel !== 0 || tutorialStep >= 4) return;
     const prompts = [
@@ -841,6 +933,7 @@
     drawCapstanNetwork();
     drawPulses();
     drawBarge(elapsed);
+    drawDestinationAndObjectives();
     drawTutorialHint();
   }
 
@@ -966,6 +1059,18 @@
         spore.found = true;
         newlyFound += 1;
       }
+    }
+
+    // Check objectives progress
+    const destX = width * 0.84;
+    const destY = height * 0.52;
+    if (!destinationReached && Math.hypot(barge.x - destX, barge.y - destY) < 55) {
+      destinationReached = true;
+      playTone(740, 0.25, "sine", 0.05);
+    }
+    if (!levelComplete && capstans[0].connected && capstans[1].connected && ratchetTurns >= 3 && foughtCurrent && destinationReached) {
+      levelComplete = true;
+      playTone(880, 0.35, "triangle", 0.055);
     }
 
     if (newlyFound) {
@@ -1122,6 +1227,8 @@
     barge.vx += (dx / dist) * impulse;
     barge.vy += (dy / dist) * impulse;
     c.lockedDist = Math.max(60, dist - 16);
+    ratchetTurns += 1;
+    if (Math.hypot(current.x, current.y) > 12) foughtCurrent = true;
     if (currentLevel === 0 && tutorialStep === 0 && index === 1) tutorialStep = 1;
     if (currentLevel === 0 && tutorialStep === 1 && index === 0) tutorialStep = 2;
     playTone(c.id === "left" ? 260 : 300, 0.055, "square", 0.025);
