@@ -39,9 +39,10 @@
   const coralBeds = [];
   const pulses = [];
   const capstans = [
-    { id: "left", x: 0, y: 0, angle: 0, targetAngle: 0, notch: 0, lockedDist: null, tension: 0, active: false },
-    { id: "right", x: 0, y: 0, angle: 0, targetAngle: 0, notch: 0, lockedDist: null, tension: 0, active: false }
+    { id: "left", x: 0, y: 0, angle: 0, targetAngle: 0, notch: 0, lockedDist: null, tension: 0, active: false, connected: true },
+    { id: "right", x: 0, y: 0, angle: 0, targetAngle: 0, notch: 0, lockedDist: null, tension: 0, active: false, connected: true }
   ];
+  let selectedCapstan = 0;
   const RATCHET_TEETH = 12;
   const RATCHET_STEP = (Math.PI * 2) / RATCHET_TEETH;
 
@@ -625,35 +626,48 @@
         c.tension > 0.35 ? "#f2cf84" :
         "#8fa8a6";
 
-      context.save();
-      if (c.tension > 0.45) {
-        context.shadowColor = color;
-        context.shadowBlur = 4 + c.tension * 10;
-      }
-      for (let i = 0; i <= linkCount; i += 1) {
-        const t = i / linkCount;
-        const inv = 1 - t;
-        const px = inv * inv * sx + 2 * inv * t * midX + t * t * link.tx;
-        const py = inv * inv * sy + 2 * inv * t * midY + t * t * link.ty;
-        const dx = 2 * inv * (midX - sx) + 2 * t * (link.tx - midX);
-        const dy = 2 * inv * (midY - sy) + 2 * t * (link.ty - midY);
-        const angle = Math.atan2(dy, dx);
-
+      if (c.connected) {
         context.save();
-        context.translate(px, py);
-        context.rotate(angle);
-        context.strokeStyle = color;
-        context.lineWidth = i % 2 === 0 ? 1.9 : 1.4;
-        context.beginPath();
-        context.ellipse(0, 0, i % 2 === 0 ? 4.8 : 3.2, i % 2 === 0 ? 2.4 : 1.8, 0, 0, Math.PI * 2);
-        context.stroke();
+        if (c.tension > 0.45) {
+          context.shadowColor = color;
+          context.shadowBlur = 4 + c.tension * 10;
+        }
+        for (let i = 0; i <= linkCount; i += 1) {
+          const t = i / linkCount;
+          const inv = 1 - t;
+          const px = inv * inv * sx + 2 * inv * t * midX + t * t * link.tx;
+          const py = inv * inv * sy + 2 * inv * t * midY + t * t * link.ty;
+          const dx = 2 * inv * (midX - sx) + 2 * t * (link.tx - midX);
+          const dy = 2 * inv * (midY - sy) + 2 * t * (link.ty - midY);
+          const angle = Math.atan2(dy, dx);
+
+          context.save();
+          context.translate(px, py);
+          context.rotate(angle);
+          context.strokeStyle = color;
+          context.lineWidth = i % 2 === 0 ? 1.9 : 1.4;
+          context.beginPath();
+          context.ellipse(0, 0, i % 2 === 0 ? 4.8 : 3.2, i % 2 === 0 ? 2.4 : 1.8, 0, 0, Math.PI * 2);
+          context.stroke();
+          context.restore();
+        }
         context.restore();
       }
-      context.restore();
 
       // Draw capstan base & rotating wheel
       context.save();
       context.translate(c.x, c.y);
+
+      // Selection highlight ring
+      if (capstans[selectedCapstan] === c) {
+        context.save();
+        context.strokeStyle = "rgba(154, 244, 197, 0.45)";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.arc(0, -12, 19, 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+      }
 
       // Tension gauge bar under capstan
       context.fillStyle = "rgba(8, 28, 36, 0.85)";
@@ -1013,7 +1027,12 @@
 
   function ratchetCapstan(index) {
     if (mode !== "playing") return;
+    selectedCapstan = index;
     const c = capstans[index];
+    if (!c.connected) {
+      playTone(150, 0.08, "sawtooth", 0.02);
+      return;
+    }
     c.active = true;
     c.notch += 1;
     c.targetAngle += (c.id === "left" ? -1 : 1) * RATCHET_STEP;
@@ -1026,6 +1045,34 @@
     c.lockedDist = Math.max(60, dist - 14);
     playTone(c.id === "left" ? 260 : 300, 0.055, "square", 0.025);
   }
+
+  function toggleChain(index = selectedCapstan) {
+    const c = capstans[index];
+    c.connected = !c.connected;
+    if (!c.connected) {
+      c.lockedDist = null;
+      c.active = false;
+      c.tension = 0;
+    }
+    playTone(c.connected ? 420 : 180, 0.1, "triangle", 0.03);
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (mode !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = event.clientX - rect.left;
+    const my = event.clientY - rect.top;
+    capstans.forEach((c, index) => {
+      if (Math.hypot(mx - c.x, my - (c.y - 12)) < 28) {
+        selectedCapstan = index;
+        if (event.shiftKey) {
+          toggleChain(index);
+        } else {
+          ratchetCapstan(index);
+        }
+      }
+    });
+  });
 
   function releaseRatchets() {
     for (const c of capstans) {
@@ -1052,6 +1099,10 @@
     }
     if (key === "r" && !event.repeat && mode === "playing") {
       releaseRatchets();
+      return;
+    }
+    if (key === "c" && !event.repeat && mode === "playing") {
+      toggleChain(selectedCapstan);
       return;
     }
     if ((key === "p" || key === "Escape") && !event.repeat && mode !== "ready") {
